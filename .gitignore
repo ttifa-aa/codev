@@ -1,4 +1,19 @@
-node_modules
+# Dependencies
+node_modules/
+
+# Build files
+dist/
+build/
+.next/
+
+# Environment secrets
 .env
-.env.local
-.next
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
