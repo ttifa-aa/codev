@@ -11,3 +11,25 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum NodeType {
+  FILE
+  FOLDER
+}
+
+model FileNode {
+  id        String     @id @default(cuid())
+  size      Int        @default(0)
+  projectId String
+  parentId  String?
+  parent    FileNode?  @relation("Tree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  FileNode[] @relation("Tree")
+  name      String
+  type      NodeType
+  content   String     @default("")
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([projectId, parentId, name])
+  @@index([projectId])
+}

@@ -1,15 +1,20 @@
 "use client";
 
-import { useState } from "react";
 import Editor from "@monaco-editor/react";
-import { mockFiles } from "@/lib/mockFiles";
-import type { FileNode } from "@/types/workspace";
 import EditorTabs from "./EditorTabs";
 import FileExplorer from "./FileExplorer";
+import { useEffect, useState } from "react";
+import { getTree } from "@/lib/api";
+import type { FileNode, WorkspaceNode } from "@/types/workspace";
 
 export default function Workspace() {
   const [tabs, setTabs] = useState<FileNode[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [files, setFiles] = useState<WorkspaceNode[]>([]);
+
+  useEffect(() => {
+  getTree().then(setFiles).catch(console.error);
+}, []);
   // Edited text is kept here so it survives switching and closing tabs
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
@@ -35,7 +40,7 @@ export default function Workspace() {
       <div className="flex min-h-0 flex-1 gap-2">
         <aside className="w-48 shrink-0 overflow-auto rounded-xl border border-slate-800 sm:w-60">
           <h2 className="px-3 py-2 font-medium text-slate-400">Files</h2>
-          <FileExplorer nodes={mockFiles} activeId={activeId} onOpen={openFile} />
+          <FileExplorer nodes={files} activeId={activeId} onOpen={openFile} />
         </aside>
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-800">
           <EditorTabs tabs={tabs} activeId={activeId} onSelect={setActiveId} onClose={closeTab} />

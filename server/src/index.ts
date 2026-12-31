@@ -1,0 +1,80 @@
+import express from "express";
+import cors from "cors";
+import { prisma } from "./db";
+import { z } from "zod";
+
+const app = express();
+app.use(cors({ origin: "http://localhost:3000" }));
+app.use(express.json());
+
+app.get("/api/projects/:projectId/files", async (req, res) => {
+  const files = await prisma.fileNode.findMany({
+    where: { projectId: req.params.projectId },
+  });
+  res.json(files);
+});
+const newNode = z.object({
+  name: z.string().trim().min(1).max(255).regex(/^[^/\\]+$/),
+  type: z.enum(["FILE", "FOLDER"]),
+  parentId: z.string().nullable().default(null),
+  content: z.string().default(""),
+});
+
+app.post("/api/projects/:projectId/files", async (req, res) => {
+  // 1. Check the input
+  const input = newNode.safeParse(req.body);
+  if (!input.success) return res.status(400).json({ error: "Invalid input" });
+
+  const { projectId } = req.params;
+  const { name, type, parentId } = input.data;
+
+  // 2. The parent must be a folder in this project
+  if (parentId) {
+    const parent = await prisma.fileNode.findFirst({
+      where: { id: parentId, projectId, type: "FOLDER" },
+    });
+    if (!parent) return res.status(400).json({ error: "Folder not found" });
+  }
+
+  // 3. No duplicate names in the same folder
+  const duplicate = await prisma.fileNode.findFirst({
+    where: { projectId, parentId, name },
+  });
+  if (duplicate) return res.status(409).json({ error: "Name already exists" });
+
+  // 4. Save it
+  const content = type === "FILE" ? input.data.content : "";
+  const node = await prisma.fileNode.create({
+    data: { projectId, parentId, name, type, content, size: Buffer.byteLength(content) },
+  });
+  res.status(201).json(node);
+});
+
+app.patch("/api/projects/:projectId/files/:id", async (req, res) => {
+  const input = z.object({ name: newNode.shape.name }).safeParse(req.body);
+  if (!input.success) return res.status(400).json({ error: "Invalid name" });
+
+  const { projectId, id } = req.params;
+  const node = await prisma.fileNode.findFirst({ where: { id, projectId } });
+  if (!node) return res.status(404).json({ error: "Not found" });
+
+  const duplicate = await prisma.fileNode.findFirst({
+    where: { projectId, parentId: node.parentId, name: input.data.name, id: { not: id } },
+  });
+  if (duplicate) return res.status(409).json({ error: "Name already exists" });
+
+  const updated = await prisma.fileNode.update({
+    where: { id },
+    data: { name: input.data.name },
+  });
+  res.json(updated);
+});
+
+app.delete("/api/projects/:projectId/files/:id", async (req, res) => {
+  const { projectId, id } = req.params;
+  const { count } = await prisma.fileNode.deleteMany({ where: { id, projectId } });
+  if (!count) return res.status(404).json({ error: "Not found" });
+  res.status(204).end();
+});
+
+app.listen(4000, () => console.log("API on http://localhost:4000"));
