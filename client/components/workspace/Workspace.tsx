@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Editor from "@monaco-editor/react";
+import type { editor } from "monaco-editor";
 import { createNode, deleteNode, getTree, renameNode, saveContent } from "@/lib/api";
+import { useCollab } from "@/lib/useCollab";
 import type { FileNode, WorkspaceNode } from "@/types/workspace";
 import EditorTabs from "./EditorTabs";
 import FileExplorer from "./FileExplorer";
@@ -18,13 +20,15 @@ export default function Workspace() {
   const [selected, setSelected] = useState<WorkspaceNode | null>(null);
   const [tabs, setTabs] = useState<FileNode[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
-  // Edited text is kept here so it survives switching tabs
+  // The latest editor text, used to show unsaved changes
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [chosenLanguages, setChosenLanguages] = useState<Record<string, string>>({});
+  const [codeEditor, setCodeEditor] = useState<editor.IStandaloneCodeEditor | null>(null);
 
   const active = tabs.find((t) => t.id === activeId);
+  const synced = useCollab(codeEditor, active?.id ?? null);
   const dirtyIds = tabs
-    .filter((t) => drafts[t.id] !== undefined && drafts[t.id] !== t.content)
+    .filter((t) => drafts[t.id] !== undefined && drafts[t.id] !== t.content.replace(/\r\n/g, "\n"))
     .map((t) => t.id);
 
   useEffect(() => {
@@ -44,7 +48,6 @@ export default function Workspace() {
   };
 
   const closeTab = (id: string) => {
-    if (dirtyIds.includes(id) && !confirm("Discard unsaved changes?")) return;
     setDrafts((d) => {
       const next = { ...d };
       delete next[id];
@@ -127,7 +130,7 @@ export default function Workspace() {
           </div>
           <FileExplorer nodes={files} activeId={selected?.id ?? null} onOpen={openNode} />
         </aside>
-        <main className="flex min-w-0 flex-1 flex-col soverflow-hidden rounded-xl border border-slate-800">
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-800">
           <EditorTabs
             tabs={tabs}
             activeId={activeId}
@@ -147,12 +150,12 @@ export default function Workspace() {
                 ))}
               </select>
               <button
-                  type="button"
-                  onClick={save}
-                  disabled={!dirtyIds.includes(active.id)}
-                  className="cursor-pointer rounded bg-sky-600 px-3 py-1 text-white disabled:cursor-default disabled:opacity-40"
-                >
-                  Save
+                type="button"
+                onClick={save}
+                disabled={!dirtyIds.includes(active.id)}
+                className="cursor-pointer rounded bg-sky-600 px-3 py-1 text-white disabled:cursor-default disabled:opacity-40"
+              >
+                Save
               </button>
             </div>
           )}
@@ -162,9 +165,9 @@ export default function Workspace() {
                 theme="vs-dark"
                 path={active.id}
                 language={chosenLanguages[active.id] ?? active.language}
-                value={drafts[active.id] ?? active.content}
+                onMount={setCodeEditor}
                 onChange={(value) => setDrafts((d) => ({ ...d, [active.id]: value ?? "" }))}
-                options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true }}
+                options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, readOnly: !synced }}
               />
             ) : (
               <p className="grid h-full place-items-center text-slate-500">Select a file to start editing</p>

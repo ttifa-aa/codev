@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import { prisma } from "./db";
 import { z } from "zod";
+import { startCollab } from "./collab";
 
 const app = express();
 app.use(cors({ origin: "http://localhost:3000" }));
@@ -10,6 +11,7 @@ app.use(express.json());
 app.get("/api/projects/:projectId/files", async (req, res) => {
   const files = await prisma.fileNode.findMany({
     where: { projectId: req.params.projectId },
+    omit: { ydoc: true },
   });
   res.json(files);
 });
@@ -89,4 +91,5 @@ app.put("/api/projects/:projectId/files/:id/content", async (req, res) => {
   if (!count) return res.status(404).json({ error: "File not found" });
   res.status(204).end();
 });
-app.listen(4000, () => console.log("API on http://localhost:4000"));
+const server = app.listen(4000, () => console.log("API on http://localhost:4000"));
+startCollab(server);

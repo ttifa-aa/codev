@@ -29,6 +29,7 @@ model FileNode {
   content   String     @default("")
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
+  ydoc      Bytes?
 
   @@unique([projectId, parentId, name])
   @@index([projectId])
