@@ -33,3 +33,19 @@ export async function getTree(): Promise<WorkspaceNode[]> {
 
   return build(null);
 }
+async function request(url: string, method: string, body?: object): Promise<void> {
+  const res = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error ?? "Request failed");
+  }
+}
+
+export const createNode = (name: string, type: "FILE" | "FOLDER", parentId: string | null) =>
+  request(API, "POST", { name, type, parentId });
+export const renameNode = (id: string, name: string) => request(`${API}/${id}`, "PATCH", { name });
+export const deleteNode = (id: string) => request(`${API}/${id}`, "DELETE");

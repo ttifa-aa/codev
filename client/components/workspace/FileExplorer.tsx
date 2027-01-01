@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import type { FileNode, WorkspaceNode } from "@/types/workspace";
+import type {  WorkspaceNode } from "@/types/workspace";
 
 interface Props {
   nodes: WorkspaceNode[];
   activeId: string | null;
-  onOpen: (file: FileNode) => void;
+  onOpen: (node: WorkspaceNode) => void;
   depth?: number;
 }
 
@@ -33,7 +33,10 @@ export default function FileExplorer({ nodes, activeId, onOpen, depth = 0 }: Pro
           <li key={node.id}>
             <button
               type="button"
-              onClick={() => (node.type === "folder" ? toggle(node.id) : onOpen(node))}
+              onClick={() => {
+                if (node.type === "folder") toggle(node.id);
+                onOpen(node);
+              }}
               aria-expanded={node.type === "folder" ? isOpen : undefined}
               style={{ paddingLeft: depth * 14 + 12 }}
               className={`flex w-full items-center gap-2 py-1 pr-2 text-left hover:bg-slate-800 ${
