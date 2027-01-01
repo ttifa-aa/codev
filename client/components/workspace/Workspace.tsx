@@ -9,6 +9,7 @@ import { useCollab } from "@/lib/useCollab";
 import type { FileNode, WorkspaceNode } from "@/types/workspace";
 import EditorTabs from "./EditorTabs";
 import FileExplorer from "./FileExplorer";
+import RunPanel from "./RunPanel";
 
 const LANGUAGES = ["plaintext", "typescript", "javascript", "python", "java", "markdown", "json"];
 
@@ -131,6 +132,7 @@ export default function Workspace() {
           </div>
           <FileExplorer nodes={files} activeId={selected?.id ?? null} onOpen={openNode} />
         </aside>
+        
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-800">
           <EditorTabs
             tabs={tabs}
@@ -175,6 +177,13 @@ export default function Workspace() {
               <p className="grid h-full place-items-center text-slate-500">Select a file to start editing</p>
             )}
           </div>
+          {active && (
+          <RunPanel
+            key={active.id}
+            language={chosenLanguages[active.id] ?? active.language}
+            code={drafts[active.id] ?? active.content}
+          />
+          )}
         </main>
       </div>
     </div>

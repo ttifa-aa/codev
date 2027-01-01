@@ -3,6 +3,8 @@ import cors from "cors";
 import { prisma } from "./db";
 import { z } from "zod";
 import { startCollab } from "./collab";
+import { runCode } from "./run";
+
 
 const app = express();
 app.use(cors({ origin: "http://localhost:3000" }));
@@ -91,5 +93,6 @@ app.put("/api/projects/:projectId/files/:id/content", async (req, res) => {
   if (!count) return res.status(404).json({ error: "File not found" });
   res.status(204).end();
 });
+app.post("/api/run", runCode);
 const server = app.listen(4000, () => console.log("API on http://localhost:4000"));
 startCollab(server);
