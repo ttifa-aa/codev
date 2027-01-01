@@ -39,6 +39,11 @@ model Message {
   projectId String
   author    String
   content   String
+  pinned    Boolean  @default(false)
+  fileId    String?
+  fileName  String?
+  startLine Int?
+  snippet   String?
   createdAt DateTime @default(now())
 
   @@index([projectId, createdAt])

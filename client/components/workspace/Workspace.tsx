@@ -114,6 +114,18 @@ export default function Workspace() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
+  const getSelection = () => {
+  const model = codeEditor?.getModel();
+  const range = codeEditor?.getSelection();
+  if (!active || !model || !range || range.isEmpty()) return null;
+  return { fileId: active.id, startLine: range.startLineNumber, snippet: model.getValueInRange(range) };
+};
+
+const openFileById = (id: string) => {
+  const file = flatten(files).find((f) => f.id === id);
+  if (file) openNode(file);
+  else alert("File not found. Try refreshing.");
+};
 
   return (
     <div className="flex h-dvh flex-col gap-2 bg-slate-950 p-2 text-sm text-slate-300">
@@ -186,7 +198,7 @@ export default function Workspace() {
           />
           )}
         </main>
-        <ChatPanel />
+        <ChatPanel getSelection={getSelection} onOpenFile={openFileById} />
       </div>
     </div>
   );
