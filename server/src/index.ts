@@ -5,11 +5,13 @@ import { z } from "zod";
 import { startCollab } from "./collab";
 import { runCode } from "./run";
 import { startChat } from "./chat";
+import type { ErrorRequestHandler } from "express";
+import { storage } from "./storage";
 
 
 const app = express();
 app.use(cors({ origin: "http://localhost:3000" }));
-app.use(express.json());
+app.use(express.json({ limit: "25mb" }));
 
 app.get("/api/projects/:projectId/files", async (req, res) => {
   const files = await prisma.fileNode.findMany({
@@ -49,8 +51,9 @@ app.post("/api/projects/:projectId/files", async (req, res) => {
 
   // 4. Save it
   const content = type === "FILE" ? input.data.content : "";
+  const size = await storage.check(projectId, content);
   const node = await prisma.fileNode.create({
-    data: { projectId, parentId, name, type, content, size: Buffer.byteLength(content) },
+    data: { projectId, parentId, name, type, content, size },
   });
   res.status(201).json(node);
 });
@@ -86,15 +89,17 @@ app.put("/api/projects/:projectId/files/:id/content", async (req, res) => {
   if (!input.success) return res.status(400).json({ error: "Invalid content" });
 
   const { projectId, id } = req.params;
-  const { content } = input.data;
-  const { count } = await prisma.fileNode.updateMany({
-    where: { id, projectId, type: "FILE" },
-    data: { content, size: Buffer.byteLength(content) },
-  });
-  if (!count) return res.status(404).json({ error: "File not found" });
+  const saved = await storage.save(projectId, id, input.data.content);
+  if (!saved) return res.status(404).json({ error: "File not found" });
   res.status(204).end();
 });
 app.post("/api/run", runCode);
 const server = app.listen(4000, () => console.log("API on http://localhost:4000"));
 startCollab(server);
 startChat(app, server);
+const handleError: ErrorRequestHandler = (err, _req, res, _next) => {
+  const status = err.status ?? 500;
+  if (status === 500) console.error(err);
+  res.status(status).json({ error: status === 500 ? "Something went wrong" : err.message });
+};
+app.use(handleError);

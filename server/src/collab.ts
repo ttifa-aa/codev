@@ -43,3 +43,4 @@ export function startCollab(server: Server) {
     wss.handleUpgrade(req, socket, head, (ws) => setupWSConnection(ws, req));
   });
 }
+const wss = new WebSocketServer({ noServer: true, maxPayload: 11 * 1024 * 1024 });
