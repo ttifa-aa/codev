@@ -1,5 +1,6 @@
 "use client";
 
+import PresenceBar from "./PresenceBar";
 import { useEffect, useState } from "react";
 import Editor from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
@@ -26,7 +27,7 @@ export default function Workspace() {
   const [codeEditor, setCodeEditor] = useState<editor.IStandaloneCodeEditor | null>(null);
 
   const active = tabs.find((t) => t.id === activeId);
-  const synced = useCollab(codeEditor, active?.id ?? null);
+  const { synced, status, peers } = useCollab(codeEditor, active?.id ?? null);
   const dirtyIds = tabs
     .filter((t) => drafts[t.id] !== undefined && drafts[t.id] !== t.content.replace(/\r\n/g, "\n"))
     .map((t) => t.id);
@@ -138,6 +139,7 @@ export default function Workspace() {
             onSelect={selectTab}
             onClose={closeTab}
           />
+          {active && <PresenceBar status={status} peers={peers} />}
           {active && (
             <div className="flex justify-end gap-2 px-2 py-1 text-xs">
               <select
