@@ -76,5 +76,17 @@ app.delete("/api/projects/:projectId/files/:id", async (req, res) => {
   if (!count) return res.status(404).json({ error: "Not found" });
   res.status(204).end();
 });
+app.put("/api/projects/:projectId/files/:id/content", async (req, res) => {
+  const input = z.object({ content: z.string() }).safeParse(req.body);
+  if (!input.success) return res.status(400).json({ error: "Invalid content" });
 
+  const { projectId, id } = req.params;
+  const { content } = input.data;
+  const { count } = await prisma.fileNode.updateMany({
+    where: { id, projectId, type: "FILE" },
+    data: { content, size: Buffer.byteLength(content) },
+  });
+  if (!count) return res.status(404).json({ error: "File not found" });
+  res.status(204).end();
+});
 app.listen(4000, () => console.log("API on http://localhost:4000"));

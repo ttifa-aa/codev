@@ -49,3 +49,6 @@ export const createNode = (name: string, type: "FILE" | "FOLDER", parentId: stri
   request(API, "POST", { name, type, parentId });
 export const renameNode = (id: string, name: string) => request(`${API}/${id}`, "PATCH", { name });
 export const deleteNode = (id: string) => request(`${API}/${id}`, "DELETE");
+
+export const saveContent = (id: string, content: string) =>
+  request(`${API}/${id}/content`, "PUT", { content });

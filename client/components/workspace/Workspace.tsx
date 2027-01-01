@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Editor from "@monaco-editor/react";
-import { createNode, deleteNode, getTree, renameNode } from "@/lib/api";
+import { createNode, deleteNode, getTree, renameNode, saveContent } from "@/lib/api";
 import type { FileNode, WorkspaceNode } from "@/types/workspace";
 import EditorTabs from "./EditorTabs";
 import FileExplorer from "./FileExplorer";
+
+const LANGUAGES = ["plaintext", "typescript", "javascript", "python", "java", "markdown", "json"];
 
 // Turns the tree into a plain list of files
 const flatten = (nodes: WorkspaceNode[]): FileNode[] =>
@@ -16,10 +18,14 @@ export default function Workspace() {
   const [selected, setSelected] = useState<WorkspaceNode | null>(null);
   const [tabs, setTabs] = useState<FileNode[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
-  // Edited text is kept here so it survives switching and closing tabs
+  // Edited text is kept here so it survives switching tabs
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [chosenLanguages, setChosenLanguages] = useState<Record<string, string>>({});
 
   const active = tabs.find((t) => t.id === activeId);
+  const dirtyIds = tabs
+    .filter((t) => drafts[t.id] !== undefined && drafts[t.id] !== t.content)
+    .map((t) => t.id);
 
   useEffect(() => {
     getTree().then(setFiles).catch(console.error);
@@ -38,6 +44,12 @@ export default function Workspace() {
   };
 
   const closeTab = (id: string) => {
+    if (dirtyIds.includes(id) && !confirm("Discard unsaved changes?")) return;
+    setDrafts((d) => {
+      const next = { ...d };
+      delete next[id];
+      return next;
+    });
     const index = tabs.findIndex((t) => t.id === id);
     const rest = tabs.filter((t) => t.id !== id);
     setTabs(rest);
@@ -80,6 +92,23 @@ export default function Workspace() {
     setSelected(null);
   };
 
+  const save = () => {
+    if (!active || !dirtyIds.includes(active.id)) return;
+    run(() => saveContent(active.id, drafts[active.id]));
+  };
+
+  // Ctrl+S (or Cmd+S) saves the open file
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        save();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
   return (
     <div className="flex h-dvh flex-col gap-2 bg-slate-950 p-2 text-sm text-slate-300">
       <header className="flex h-11 shrink-0 items-center rounded-xl border border-slate-800 px-4 font-semibold text-white">
@@ -98,14 +127,41 @@ export default function Workspace() {
           </div>
           <FileExplorer nodes={files} activeId={selected?.id ?? null} onOpen={openNode} />
         </aside>
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-800">
-          <EditorTabs tabs={tabs} activeId={activeId} onSelect={selectTab} onClose={closeTab} />
+        <main className="flex min-w-0 flex-1 flex-col soverflow-hidden rounded-xl border border-slate-800">
+          <EditorTabs
+            tabs={tabs}
+            activeId={activeId}
+            dirtyIds={dirtyIds}
+            onSelect={selectTab}
+            onClose={closeTab}
+          />
+          {active && (
+            <div className="flex justify-end gap-2 px-2 py-1 text-xs">
+              <select
+                className="rounded bg-slate-900 px-2"
+                value={chosenLanguages[active.id] ?? active.language}
+                onChange={(e) => setChosenLanguages((c) => ({ ...c, [active.id]: e.target.value }))}
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l}>{l}</option>
+                ))}
+              </select>
+              <button
+                  type="button"
+                  onClick={save}
+                  disabled={!dirtyIds.includes(active.id)}
+                  className="cursor-pointer rounded bg-sky-600 px-3 py-1 text-white disabled:cursor-default disabled:opacity-40"
+                >
+                  Save
+              </button>
+            </div>
+          )}
           <div className="min-h-0 flex-1">
             {active ? (
               <Editor
                 theme="vs-dark"
                 path={active.id}
-                language={active.language}
+                language={chosenLanguages[active.id] ?? active.language}
                 value={drafts[active.id] ?? active.content}
                 onChange={(value) => setDrafts((d) => ({ ...d, [active.id]: value ?? "" }))}
                 options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true }}

@@ -3,11 +3,12 @@ import type { FileNode } from "@/types/workspace";
 interface Props {
   tabs: FileNode[];
   activeId: string | null;
+  dirtyIds: string[];
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
 }
 
-export default function EditorTabs({ tabs, activeId, onSelect, onClose }: Props) {
+export default function EditorTabs({ tabs, activeId, dirtyIds, onSelect, onClose }: Props) {
   return (
     <div className="flex h-10 shrink-0 gap-1 overflow-x-auto border-b border-slate-800 px-1 pt-1">
       {tabs.map((file) => (
@@ -19,6 +20,7 @@ export default function EditorTabs({ tabs, activeId, onSelect, onClose }: Props)
         >
           <button type="button" className="h-full pl-3 pr-2" onClick={() => onSelect(file.id)}>
             {file.name}
+            {dirtyIds.includes(file.id) && <span className="ml-1 text-sky-400">●</span>}
           </button>
           <button
             type="button"
