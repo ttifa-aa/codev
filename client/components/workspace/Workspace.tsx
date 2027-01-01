@@ -1,16 +1,17 @@
 "use client";
 
-import PresenceBar from "./PresenceBar";
 import { useEffect, useState } from "react";
 import Editor from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
 import { createNode, deleteNode, getTree, renameNode, saveContent } from "@/lib/api";
 import { useCollab } from "@/lib/useCollab";
+import { usePanel } from "@/lib/usePanel";
 import type { FileNode, WorkspaceNode } from "@/types/workspace";
+import ChatPanel from "./ChatPanel";
 import EditorTabs from "./EditorTabs";
 import FileExplorer from "./FileExplorer";
+import PresenceBar from "./PresenceBar";
 import RunPanel from "./RunPanel";
-import ChatPanel from "./ChatPanel";
 
 const LANGUAGES = ["plaintext", "typescript", "javascript", "python", "java", "markdown", "json"];
 
@@ -27,6 +28,11 @@ export default function Workspace() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [chosenLanguages, setChosenLanguages] = useState<Record<string, string>>({});
   const [codeEditor, setCodeEditor] = useState<editor.IStandaloneCodeEditor | null>(null);
+
+  const [showFiles, toggleFiles] = usePanel("files");
+  const [showRun, toggleRun] = usePanel("run");
+  const [showSide, toggleSide] = usePanel("side");
+  const [sideTab, setSideTab] = useState<"team" | "ai">("team");
 
   const active = tabs.find((t) => t.id === activeId);
   const { synced, status, peers } = useCollab(codeEditor, active?.id ?? null);
@@ -114,26 +120,48 @@ export default function Workspace() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
-  const getSelection = () => {
-  const model = codeEditor?.getModel();
-  const range = codeEditor?.getSelection();
-  if (!active || !model || !range || range.isEmpty()) return null;
-  return { fileId: active.id, startLine: range.startLineNumber, snippet: model.getValueInRange(range) };
-};
 
-const openFileById = (id: string) => {
-  const file = flatten(files).find((f) => f.id === id);
-  if (file) openNode(file);
-  else alert("File not found. Try refreshing.");
-};
+  const getSelection = () => {
+    const model = codeEditor?.getModel();
+    const range = codeEditor?.getSelection();
+    if (!active || !model || !range || range.isEmpty()) return null;
+    return { fileId: active.id, startLine: range.startLineNumber, snippet: model.getValueInRange(range) };
+  };
+
+  const openFileById = (id: string) => {
+    const file = flatten(files).find((f) => f.id === id);
+    if (file) openNode(file);
+    else alert("File not found. Try refreshing.");
+  };
+
+  const toggles = [
+    { label: "Files", open: showFiles, toggle: toggleFiles },
+    { label: "Run", open: showRun, toggle: toggleRun },
+    { label: "Chat", open: showSide, toggle: toggleSide },
+  ];
 
   return (
     <div className="flex h-dvh flex-col gap-2 bg-slate-950 p-2 text-sm text-slate-300">
       <header className="flex h-11 shrink-0 items-center rounded-xl border border-slate-800 px-4 font-semibold text-white">
         CoDev
+        <div className="ml-auto flex gap-2 text-xs font-normal">
+          {toggles.map((t) => (
+            <button
+              key={t.label}
+              type="button"
+              aria-pressed={t.open}
+              onClick={t.toggle}
+              className={`cursor-pointer rounded px-2 py-1 ${t.open ? "bg-slate-700" : "text-slate-500"}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </header>
       <div className="flex min-h-0 flex-1 gap-2">
-        <aside className="w-48 shrink-0 overflow-auto rounded-xl border border-slate-800 sm:w-60">
+        <aside
+          className={`${showFiles ? "" : "hidden"} w-48 shrink-0 overflow-auto rounded-xl border border-slate-800 sm:w-60`}
+        >
           <h2 className="cursor-pointer px-3 py-2 font-medium text-slate-400" onClick={() => setSelected(null)}>
             Files
           </h2>
@@ -145,7 +173,7 @@ const openFileById = (id: string) => {
           </div>
           <FileExplorer nodes={files} activeId={selected?.id ?? null} onOpen={openNode} />
         </aside>
-        
+
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-800">
           <EditorTabs
             tabs={tabs}
@@ -191,14 +219,35 @@ const openFileById = (id: string) => {
             )}
           </div>
           {active && (
-          <RunPanel
-            key={active.id}
-            language={chosenLanguages[active.id] ?? active.language}
-            code={drafts[active.id] ?? active.content}
-          />
+            <div className={showRun ? "" : "hidden"}>
+              <RunPanel
+                key={active.id}
+                language={chosenLanguages[active.id] ?? active.language}
+                code={drafts[active.id] ?? active.content}
+              />
+            </div>
           )}
         </main>
-        <ChatPanel getSelection={getSelection} onOpenFile={openFileById} />
+
+        {/* Hidden, not removed, so chat stays connected */}
+        <div className={`${showSide ? "flex" : "hidden"} w-64 shrink-0 flex-col gap-1`}>
+          <div className="flex gap-1 text-xs">
+            {(["team", "ai"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setSideTab(tab)}
+                className={`flex-1 cursor-pointer rounded py-1 ${sideTab === tab ? "bg-slate-700 text-white" : "text-slate-500"}`}
+              >
+                {tab === "team" ? "Team chat" : "AI assistant"}
+              </button>
+            ))}
+          </div>
+          <div className={`${sideTab === "team" ? "flex" : "hidden"} min-h-0 flex-1`}>
+            <ChatPanel getSelection={getSelection} onOpenFile={openFileById} />
+          </div>
+          {sideTab === "ai" && <p className="p-3 text-slate-500">The AI assistant is not connected yet.</p>}
+        </div>
       </div>
     </div>
   );
