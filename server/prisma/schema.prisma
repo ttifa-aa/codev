@@ -34,3 +34,12 @@ model FileNode {
   @@unique([projectId, parentId, name])
   @@index([projectId])
 }
+model Message {
+  id        String   @id @default(cuid())
+  projectId String
+  author    String
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([projectId, createdAt])
+}

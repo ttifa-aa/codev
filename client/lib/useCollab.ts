@@ -13,7 +13,7 @@ export interface Peer {
 const COLORS = ["#f472b6", "#facc15", "#4ade80", "#c084fc", "#fb923c", "#2dd4bf"];
 
 // A temporary name per browser tab, until login is connected
-function guestName() {
+export function guestName() {
   const saved = sessionStorage.getItem("guestName");
   if (saved) return saved;
   const name = `Guest ${Math.floor(Math.random() * 900) + 100}`;

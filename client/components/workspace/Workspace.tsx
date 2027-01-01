@@ -10,6 +10,7 @@ import type { FileNode, WorkspaceNode } from "@/types/workspace";
 import EditorTabs from "./EditorTabs";
 import FileExplorer from "./FileExplorer";
 import RunPanel from "./RunPanel";
+import ChatPanel from "./ChatPanel";
 
 const LANGUAGES = ["plaintext", "typescript", "javascript", "python", "java", "markdown", "json"];
 
@@ -185,6 +186,7 @@ export default function Workspace() {
           />
           )}
         </main>
+        <ChatPanel />
       </div>
     </div>
   );

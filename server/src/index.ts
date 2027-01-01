@@ -4,6 +4,7 @@ import { prisma } from "./db";
 import { z } from "zod";
 import { startCollab } from "./collab";
 import { runCode } from "./run";
+import { startChat } from "./chat";
 
 
 const app = express();
@@ -96,3 +97,4 @@ app.put("/api/projects/:projectId/files/:id/content", async (req, res) => {
 app.post("/api/run", runCode);
 const server = app.listen(4000, () => console.log("API on http://localhost:4000"));
 startCollab(server);
+startChat(app, server);

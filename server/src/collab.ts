@@ -37,7 +37,9 @@ setPersistence({
 });
 
 export function startCollab(server: Server) {
-  const wss = new WebSocketServer({ server });
-  // The URL path is the room name: ws://localhost:4000/<fileId>
-  wss.on("connection", (ws, req) => setupWSConnection(ws, req));
+  const wss = new WebSocketServer({ noServer: true });
+  server.on("upgrade", (req, socket, head) => {
+    if (req.url?.startsWith("/socket.io/")) return; // chat handles these
+    wss.handleUpgrade(req, socket, head, (ws) => setupWSConnection(ws, req));
+  });
 }
