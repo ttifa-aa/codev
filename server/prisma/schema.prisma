@@ -1,0 +1,50 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum NodeType {
+  FILE
+  FOLDER
+}
+
+model FileNode {
+  id        String     @id @default(cuid())
+  size      Int        @default(0)
+  projectId String
+  parentId  String?
+  parent    FileNode?  @relation("Tree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  FileNode[] @relation("Tree")
+  name      String
+  type      NodeType
+  content   String     @default("")
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  ydoc      Bytes?
+
+  @@unique([projectId, parentId, name])
+  @@index([projectId])
+}
+model Message {
+  id        String   @id @default(cuid())
+  projectId String
+  author    String
+  content   String
+  pinned    Boolean  @default(false)
+  fileId    String?
+  fileName  String?
+  startLine Int?
+  snippet   String?
+  createdAt DateTime @default(now())
+
+  @@index([projectId, createdAt])
+}
