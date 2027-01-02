@@ -82,4 +82,5 @@ export function startChat(app: Express, server: HttpServer) {
     await trim(projectId);
     res.json(message);
   });
+    return io;
 }

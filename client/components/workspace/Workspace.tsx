@@ -13,6 +13,7 @@ import FileExplorer from "./FileExplorer";
 import PresenceBar from "./PresenceBar";
 import RunPanel from "./RunPanel";
 import FileTransfer from "./FileTransfer";
+import { io } from "socket.io-client";
 
 const LANGUAGES = ["plaintext", "typescript", "javascript", "python", "java", "markdown", "json"];
 
@@ -41,8 +42,22 @@ export default function Workspace() {
     .filter((t) => drafts[t.id] !== undefined && drafts[t.id] !== t.content.replace(/\r\n/g, "\n"))
     .map((t) => t.id);
 
+// Load files on connect, and again whenever anyone changes them
   useEffect(() => {
-    getTree().then(setFiles).catch(console.error);
+    const socket = io("http://localhost:4000", { query: { projectId: "demo" } });
+    const reload = async () => {
+      const tree = await getTree();
+      setFiles(tree);
+      const fresh = flatten(tree);
+      setTabs((prev) => prev.flatMap((t) => fresh.find((f) => f.id === t.id) ?? []));
+    };
+    const safeReload = () => reload().catch(console.error);
+
+    socket.on("connect", safeReload);
+    socket.on("files:changed", safeReload);
+    return () => {
+      socket.disconnect();
+    };
   }, []);
 
   const openNode = (node: WorkspaceNode) => {

@@ -12,6 +12,14 @@ import { storage } from "./storage";
 const app = express();
 app.use(cors({ origin: "http://localhost:3000" }));
 app.use(express.json({ limit: "25mb" }));
+// Tell everyone in the project when files change
+app.use("/api/projects/:projectId/files", (req, res, next) => {
+  const projectId = String(req.params.projectId);
+  res.on("finish", () => {
+    if (req.method !== "GET" && res.statusCode < 400) io.to(projectId).emit("files:changed");
+  });
+  next();
+});
 
 app.get("/api/projects/:projectId/files", async (req, res) => {
   const files = await prisma.fileNode.findMany({
@@ -100,7 +108,7 @@ app.get("/api/projects/:projectId/usage", async (req, res) => {
 
 const server = app.listen(4000, () => console.log("API on http://localhost:4000"));
 startCollab(server);
-startChat(app, server);
+const io = startChat(app, server);
 const handleError: ErrorRequestHandler = (err, _req, res, _next) => {
   const status = err.status ?? 500;
   if (status === 500) console.error(err);
