@@ -1,7 +1,7 @@
 import { prisma } from "./db";
 
 const MB = 1024 * 1024;
-const MAX_FILE = 10*MB;
+const MAX_FILE = 10 * MB;
 const MAX_PROJECT = 100 * MB;
 
 class LimitError extends Error {
@@ -9,10 +9,12 @@ class LimitError extends Error {
 }
 
 export const storage = {
+  // How much space the project is using
   async usage(projectId: string) {
     const total = await prisma.fileNode.aggregate({ where: { projectId }, _sum: { size: true } });
     return { used: total._sum.size ?? 0, limit: MAX_PROJECT };
   },
+
   // Throws if this content would break a limit
   async check(projectId: string, content: string, fileId?: string) {
     const size = Buffer.byteLength(content);
