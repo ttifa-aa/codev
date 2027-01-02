@@ -45,7 +45,7 @@ export default function Workspace() {
 
   // Load files on connect, and again whenever anyone changes them
   useEffect(() => {
-    const socket = io("http://localhost:4000", { query: { projectId: "demo" } });
+    const socket = io("http://localhost:4000", { query: { projectId: "demo", user: currentUser() } });
     const reload = async () => {
       const tree = await getTree();
       setFiles(tree);
@@ -234,7 +234,7 @@ export default function Workspace() {
                   minimap: { enabled: false },
                   fontSize: 14,
                   automaticLayout: true,
-                  readOnly: !synced || currentUser() === "viewer",
+                  readOnly: !synced || ["viewer", "commenter"].includes(currentUser()),
                 }}
               />
             ) : (

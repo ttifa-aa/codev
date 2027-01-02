@@ -3,6 +3,7 @@ import type { Express } from "express";
 import { Server } from "socket.io";
 import { z } from "zod";
 import { prisma } from "./db";
+import { getAccess } from "./permissions";
 
 const newMessage = z.object({
   author: z.string().trim().min(1).max(40),
@@ -16,15 +17,38 @@ const newMessage = z.object({
     .optional(),
 });
 
+type Message = NonNullable<Awaited<ReturnType<typeof prisma.message.findFirst>>>;
+
+// Removes the code snippet if this user can't access its file
+async function visibleTo(userId: string, message: Message) {
+  if (!message.fileId) return message;
+  const access = await getAccess(userId, message.projectId, message.fileId);
+  if (access !== "none") return message;
+  return { ...message, fileId: null, fileName: null, startLine: null, snippet: null };
+}
+
 export function startChat(app: Express, server: HttpServer) {
   const io = new Server(server, { cors: { origin: "http://localhost:3000" } });
 
+  // Only project members may join the project's room
+  io.use(async (socket, next) => {
+    const { projectId, user = "dev" } = socket.handshake.query;
+    if (typeof projectId !== "string" || typeof user !== "string") return next(new Error("Bad request"));
+    if ((await getAccess(user, projectId)) === "none") return next(new Error("Not allowed"));
+    socket.data = { projectId, user };
+    next();
+  });
   io.on("connection", (socket) => {
-    const { projectId } = socket.handshake.query;
-    if (typeof projectId === "string") socket.join(projectId);
+    socket.join(socket.data.projectId);
   });
 
-  // Delete unpinned messages beyond the newest 250
+  // Sends a message to each person, filtered for them
+  async function broadcast(event: string, message: Message) {
+    for (const socket of await io.in(message.projectId).fetchSockets()) {
+      socket.emit(event, await visibleTo(socket.data.user, message));
+    }
+  }
+
   async function trim(projectId: string) {
     const old = await prisma.message.findMany({
       where: { projectId, pinned: false },
@@ -38,12 +62,24 @@ export function startChat(app: Express, server: HttpServer) {
     io.to(projectId).emit("chat:removed", ids);
   }
 
+  app.use("/api/projects/:projectId/messages", async (req, res, next) => {
+    const user = req.header("x-user-id") ?? "dev";
+    const access = await getAccess(user, String(req.params.projectId));
+    const allowed =
+      req.method === "GET" ? access !== "none"
+      : req.method === "POST" ? access === "edit" || access === "comment"
+      : access === "edit"; // pin and unpin
+    if (!allowed) return res.status(403).json({ error: "You don't have permission to do that" });
+    next();
+  });
+
   app.get("/api/projects/:projectId/messages", async (req, res) => {
+    const user = req.header("x-user-id") ?? "dev";
     const messages = await prisma.message.findMany({
       where: { projectId: req.params.projectId },
       orderBy: { createdAt: "asc" },
     });
-    res.json(messages);
+    res.json(await Promise.all(messages.map((m) => visibleTo(user, m))));
   });
 
   app.post("/api/projects/:projectId/messages", async (req, res) => {
@@ -55,16 +91,18 @@ export function startChat(app: Express, server: HttpServer) {
 
     let link = {};
     if (code) {
-      // The file must belong to this project
+      const user = req.header("x-user-id") ?? "dev";
       const file = await prisma.fileNode.findFirst({
         where: { id: code.fileId, projectId, type: "FILE" },
       });
-      if (!file) return res.status(400).json({ error: "File not found" });
+      if (!file || (await getAccess(user, projectId, file.id)) === "none") {
+        return res.status(400).json({ error: "File not found" });
+      }
       link = { ...code, fileName: file.name };
     }
 
     const message = await prisma.message.create({ data: { projectId, author, content, ...link } });
-    io.to(projectId).emit("chat:new", message);
+    await broadcast("chat:new", message);
     await trim(projectId);
     res.status(201).json(message);
   });
@@ -76,11 +114,13 @@ export function startChat(app: Express, server: HttpServer) {
     const { projectId, id } = req.params;
     await prisma.message.updateMany({ where: { id, projectId }, data: input.data });
     const message = await prisma.message.findFirst({ where: { id, projectId } });
-    if (!message) return res.status(404).json({ error: "Not found" });
+    if (!message) return res.status(404).json({ error: "Message no longer exists" });
 
-    io.to(projectId).emit("chat:updated", message);
+    await broadcast("chat:updated", message);
+    // Unpinning an old message can push it past the 250 limit
     await trim(projectId);
-    res.json(message);
+    res.status(204).end();
   });
-    return io;
+
+  return io;
 }

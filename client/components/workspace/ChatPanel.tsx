@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { io } from "socket.io-client";
 import { guestName } from "@/lib/useCollab";
+import { currentUser } from "@/lib/user";
 
 const SERVER = "http://localhost:4000";
 const API = `${SERVER}/api/projects/demo/messages`;
@@ -35,7 +36,7 @@ export default function ChatPanel({ getSelection, onOpenFile }: Props) {
   const bottom = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const socket = io(SERVER, { query: { projectId: "demo" } });
+    const socket = io(SERVER, { query: { projectId: "demo", user: currentUser() } });
     // Adds new messages and replaces updated ones
     const merge = (incoming: Message[]) =>
       setMessages((old) => {
@@ -49,7 +50,10 @@ export default function ChatPanel({ getSelection, onOpenFile }: Props) {
       setMessages((old) => old.filter((m) => !ids.includes(m.id))),
     );
     socket.on("connect", () => {
-      fetch(API).then((res) => res.json()).then(merge).catch(() => setError("Could not load messages"));
+      fetch(API, { headers: { "x-user-id": currentUser() } })
+      .then((res) => res.json())
+      .then(merge)
+      .catch(() => setError("Could not load messages"));
     });
 
     return () => {
@@ -68,13 +72,13 @@ export default function ChatPanel({ getSelection, onOpenFile }: Props) {
     try {
       const res = await fetch(url, {
         method,
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-user-id": currentUser() },
         body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw new Error((await res.json()).error);
       return true;
-    } catch {
-      setError("Request failed");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Request failed");
       return false;
     }
   };
