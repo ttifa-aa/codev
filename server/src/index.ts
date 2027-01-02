@@ -94,6 +94,10 @@ app.put("/api/projects/:projectId/files/:id/content", async (req, res) => {
   res.status(204).end();
 });
 app.post("/api/run", runCode);
+app.get("/api/projects/:projectId/usage", async (req, res) => {
+  res.json(await storage.usage(req.params.projectId));
+});
+
 const server = app.listen(4000, () => console.log("API on http://localhost:4000"));
 startCollab(server);
 startChat(app, server);

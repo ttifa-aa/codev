@@ -9,6 +9,10 @@ class LimitError extends Error {
 }
 
 export const storage = {
+  async usage(projectId: string) {
+    const total = await prisma.fileNode.aggregate({ where: { projectId }, _sum: { size: true } });
+    return { used: total._sum.size ?? 0, limit: MAX_PROJECT };
+  },
   // Throws if this content would break a limit
   async check(projectId: string, content: string, fileId?: string) {
     const size = Buffer.byteLength(content);

@@ -12,6 +12,7 @@ import EditorTabs from "./EditorTabs";
 import FileExplorer from "./FileExplorer";
 import PresenceBar from "./PresenceBar";
 import RunPanel from "./RunPanel";
+import FileTransfer from "./FileTransfer";
 
 const LANGUAGES = ["plaintext", "typescript", "javascript", "python", "java", "markdown", "json"];
 
@@ -171,6 +172,7 @@ export default function Workspace() {
             <button type="button" onClick={rename}>Rename</button>
             <button type="button" onClick={remove}>Delete</button>
           </div>
+          <FileTransfer selected={selected} files={files} run={run} />
           <FileExplorer nodes={files} activeId={selected?.id ?? null} onOpen={openNode} />
         </aside>
 

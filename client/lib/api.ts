@@ -45,8 +45,8 @@ async function request(url: string, method: string, body?: object): Promise<void
   }
 }
 
-export const createNode = (name: string, type: "FILE" | "FOLDER", parentId: string | null) =>
-  request(API, "POST", { name, type, parentId });
+export const createNode = (name: string, type: "FILE" | "FOLDER", parentId: string | null, content?: string) =>
+  request(API, "POST", { name, type, parentId, content });
 export const renameNode = (id: string, name: string) => request(`${API}/${id}`, "PATCH", { name });
 export const deleteNode = (id: string) => request(`${API}/${id}`, "DELETE");
 
