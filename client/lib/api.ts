@@ -1,4 +1,5 @@
 import type { WorkspaceNode } from "@/types/workspace";
+import { currentUser } from "./user";
 
 const API = "http://localhost:4000/api/projects/demo/files";
 
@@ -16,7 +17,7 @@ const languages: Record<string, string> = {
 };
 
 export async function getTree(): Promise<WorkspaceNode[]> {
-  const res = await fetch(API);
+  const res = await fetch(API, { headers: { "x-user-id": currentUser() } });
   if (!res.ok) throw new Error("Could not load files");
   const rows: Row[] = await res.json();
 
@@ -33,10 +34,11 @@ export async function getTree(): Promise<WorkspaceNode[]> {
 
   return build(null);
 }
+
 async function request(url: string, method: string, body?: object): Promise<void> {
   const res = await fetch(url, {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-user-id": currentUser() },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
@@ -49,6 +51,5 @@ export const createNode = (name: string, type: "FILE" | "FOLDER", parentId: stri
   request(API, "POST", { name, type, parentId, content });
 export const renameNode = (id: string, name: string) => request(`${API}/${id}`, "PATCH", { name });
 export const deleteNode = (id: string) => request(`${API}/${id}`, "DELETE");
-
 export const saveContent = (id: string, content: string) =>
   request(`${API}/${id}/content`, "PUT", { content });

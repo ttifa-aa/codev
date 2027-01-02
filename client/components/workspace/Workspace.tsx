@@ -3,17 +3,18 @@
 import { useEffect, useState } from "react";
 import Editor from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
+import { io } from "socket.io-client";
 import { createNode, deleteNode, getTree, renameNode, saveContent } from "@/lib/api";
 import { useCollab } from "@/lib/useCollab";
 import { usePanel } from "@/lib/usePanel";
+import { currentUser } from "@/lib/user";
 import type { FileNode, WorkspaceNode } from "@/types/workspace";
 import ChatPanel from "./ChatPanel";
 import EditorTabs from "./EditorTabs";
 import FileExplorer from "./FileExplorer";
+import FileTransfer from "./FileTransfer";
 import PresenceBar from "./PresenceBar";
 import RunPanel from "./RunPanel";
-import FileTransfer from "./FileTransfer";
-import { io } from "socket.io-client";
 
 const LANGUAGES = ["plaintext", "typescript", "javascript", "python", "java", "markdown", "json"];
 
@@ -42,7 +43,7 @@ export default function Workspace() {
     .filter((t) => drafts[t.id] !== undefined && drafts[t.id] !== t.content.replace(/\r\n/g, "\n"))
     .map((t) => t.id);
 
-// Load files on connect, and again whenever anyone changes them
+  // Load files on connect, and again whenever anyone changes them
   useEffect(() => {
     const socket = io("http://localhost:4000", { query: { projectId: "demo" } });
     const reload = async () => {
@@ -229,7 +230,12 @@ export default function Workspace() {
                 language={chosenLanguages[active.id] ?? active.language}
                 onMount={setCodeEditor}
                 onChange={(value) => setDrafts((d) => ({ ...d, [active.id]: value ?? "" }))}
-                options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, readOnly: !synced }}
+                options={{
+                  minimap: { enabled: false },
+                  fontSize: 14,
+                  automaticLayout: true,
+                  readOnly: !synced || currentUser() === "viewer",
+                }}
               />
             ) : (
               <p className="grid h-full place-items-center text-slate-500">Select a file to start editing</p>

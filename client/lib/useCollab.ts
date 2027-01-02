@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { editor } from "monaco-editor";
 import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
+import { currentUser } from "./user";
 
 export type Status = "connecting" | "connected" | "disconnected";
 export interface Peer {
@@ -32,7 +33,10 @@ export function useCollab(codeEditor: editor.IStandaloneCodeEditor | null, fileI
     if (!codeEditor || !model || !fileId) return;
 
     const doc = new Y.Doc();
-    const provider = new WebsocketProvider("ws://localhost:4000", fileId, doc);
+    const provider = new WebsocketProvider("ws://localhost:4000", fileId, doc, {
+      params: { user: currentUser() },
+      disableBc: true, // tabs sync only through the server
+    });
     provider.on("sync", (synced: boolean) => {
       if (synced) setSyncedId(fileId);
     });
