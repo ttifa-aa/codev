@@ -7,6 +7,7 @@ import { runCode } from "./run";
 import { startCollab } from "./collab";
 import { startChat } from "./chat";
 import { getAccess } from "./permissions";
+import { contextInput, getContext } from "./context";
 
 const app = express();
 app.use(cors({ origin: "http://localhost:3000" }));
@@ -47,7 +48,17 @@ const newNode = z.object({
   parentId: z.string().nullable().default(null),
   content: z.string().default(""),
 });
+app.post("/api/projects/:projectId/context", async (req, res) => {
+  const input = contextInput.safeParse(req.body);
+  if (!input.success) return res.status(400).json({ error: "Invalid request" });
 
+  const user = req.header("x-user-id") ?? "dev";
+  const { projectId } = req.params;
+  if ((await getAccess(user, projectId)) === "none") {
+    return res.status(403).json({ error: "You don't have permission to do that" });
+  }
+  res.json(await getContext(user, projectId, input.data));
+});
 app.post("/api/projects/:projectId/files", async (req, res) => {
   const input = newNode.safeParse(req.body);
   if (!input.success) return res.status(400).json({ error: "Invalid input" });
